@@ -176,43 +176,21 @@ export interface PromoCodeInfo {
   code: string;
   rate: number;
   percentOff: number;
+  waivesSetupFee?: boolean;
   name: string;
   tagZh: string;
   tagEng: string;
 }
 
 export const VALID_PROMO_CODES: Record<string, PromoCodeInfo> = {
-  cmai2026: {
-    code: "cmai2026",
-    rate: 0.95,
-    percentOff: 5,
-    name: "CMAI 会员特惠 (95折 / 5% OFF)",
-    tagZh: "95折特惠",
-    tagEng: "5% OFF",
-  },
-  cmai_vip2026: {
-    code: "cmai_vip2026",
-    rate: 0.90,
-    percentOff: 10,
-    name: "Chiang Mai AI Center 商业伙伴专享 (9折 / 10% OFF)",
-    tagZh: "9折特惠",
-    tagEng: "10% OFF",
-  },
-  newcome2026: {
-    code: "newcome2026",
-    rate: 0.80,
-    percentOff: 20,
-    name: "出海首秀迎新礼 (8折 / 20% OFF)",
-    tagZh: "8折迎新",
-    tagEng: "20% OFF",
-  },
-  festival2026: {
-    code: "festival2026",
-    rate: 0.85,
-    percentOff: 15,
-    name: "节日限时特惠 (85折 / 15% OFF)",
-    tagZh: "85折特惠",
-    tagEng: "15% OFF",
+  cutfor1: {
+    code: "cutfor1",
+    rate: 1,
+    percentOff: 0,
+    waivesSetupFee: true,
+    name: "专属部署费全免优惠 (免除一次性开户/部署费)",
+    tagZh: "免部署费",
+    tagEng: "SETUP WAIVED",
   },
 };
 
@@ -904,7 +882,14 @@ function CloudContractContent(props: CloudContractLastClientProps = {}) {
   const [promoInput, setPromoInput] = useState<string>(initialPromo ? initialPromo.code : "");
   const [appliedPromo, setAppliedPromo] = useState<PromoCodeInfo | null>(initialPromo);
   const [promoMessage, setPromoMessage] = useState<{ type: "success" | "error"; text: string } | null>(
-    initialPromo ? { type: "success", text: `优惠码 "${initialPromo.code}" 验证成功！已减免 ${initialPromo.percentOff}%。` } : null
+    initialPromo
+      ? {
+          type: "success",
+          text: initialPromo.waivesSetupFee
+            ? `优惠码 "${initialPromo.code}" 验证成功！已全额减免一次性开户/部署费。`
+            : `优惠码 "${initialPromo.code}" 验证成功！已减免 ${initialPromo.percentOff}%。`,
+        }
+      : null
   );
 
   // Customer Profile
@@ -1131,7 +1116,9 @@ function CloudContractContent(props: CloudContractLastClientProps = {}) {
       setAppliedPromo(found);
       setPromoMessage({
         type: "success",
-        text: `优惠码 "${found.code}" 验证成功！已享受 ${found.percentOff}% 折扣 (${found.name})。`,
+        text: found.waivesSetupFee
+          ? `优惠码 "${found.code}" 验证成功！已全额减免一次性开户/部署费 (${found.name})。`
+          : `优惠码 "${found.code}" 验证成功！已享受 ${found.percentOff}% 折扣 (${found.name})。`,
       });
     } else {
       setAppliedPromo(null);
@@ -1232,6 +1219,10 @@ function CloudContractContent(props: CloudContractLastClientProps = {}) {
     durationDiscountRate = 0.9;
   } else if (durationMonths >= 3) {
     durationDiscountRate = 0.95;
+  }
+
+  if (appliedPromo?.waivesSetupFee) {
+    isSetupFeeWaived = true;
   }
 
   // Promo Discount Rate
@@ -1679,6 +1670,9 @@ ${link}
     else if (custDurationMonths >= 3) durRate = 0.95;
 
     const promoFound = custPromoCode && VALID_PROMO_CODES[custPromoCode.toLowerCase()] ? VALID_PROMO_CODES[custPromoCode.toLowerCase()] : null;
+    if (promoFound?.waivesSetupFee) {
+      setupWaived = true;
+    }
     const promoR = promoFound ? promoFound.rate : 1;
     const effM = Math.round(sub * durRate * promoR);
     const baseS = plan ? (custCurrency === "CNY" ? plan.setupFeeCNY : plan.setupFeeTHB) : 0;
@@ -2942,7 +2936,7 @@ ${activeAdds.length > 0 ? `● 增值配套服务：${activeAdds.map(a => a.name
                 type="text"
                 value={promoInput}
                 onChange={(e) => setPromoInput(e.target.value)}
-                placeholder="优惠码 (如 cmai2026 或 cmai_vip2026)"
+                placeholder="请输入优惠码"
                 className="flex-1 text-xs bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg px-3 py-2 outline-hidden uppercase font-mono"
               />
               <button
@@ -2974,12 +2968,16 @@ ${activeAdds.length > 0 ? `● 增值配套服务：${activeAdds.map(a => a.name
               {appliedPromo && (
                 <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-medium">
                   <span>专属优惠券抵扣 ({appliedPromo.name}):</span>
-                  <span>省 {appliedPromo.percentOff}%</span>
+                  <span>{appliedPromo.waivesSetupFee ? "免部署费" : `省 ${appliedPromo.percentOff}%`}</span>
                 </div>
               )}
               <div className="flex justify-between text-neutral-600 dark:text-neutral-400">
                 <span>一次性开机/开户技术服务费:</span>
-                <span>{effectiveSetupFee === 0 ? "¥0 (年付特惠全免)" : `${currSym}${effectiveSetupFee.toLocaleString()}`}</span>
+                <span>
+                  {effectiveSetupFee === 0
+                    ? (appliedPromo?.waivesSetupFee && durationMonths < 12 ? `${currSym}0 (优惠码全免)` : `${currSym}0 (年付特惠全免)`)
+                    : `${currSym}${effectiveSetupFee.toLocaleString()}`}
+                </span>
               </div>
               {addonsOneTimeFee > 0 && (
                 <div className="flex justify-between text-neutral-600 dark:text-neutral-400">
@@ -3492,7 +3490,11 @@ ${activeAdds.length > 0 ? `● 增值配套服务：${activeAdds.map(a => a.name
                 </div>
                 <div className="text-[11px] text-neutral-500">
                   服务期: {durationMonths} 个月
-                  {appliedPromo && <span className="text-emerald-700 font-bold ml-1">({appliedPromo.percentOff}% 折扣)</span>}
+                  {appliedPromo && (
+                    <span className="text-emerald-700 font-bold ml-1">
+                      ({appliedPromo.waivesSetupFee ? "免部署费" : `${appliedPromo.percentOff}% 折扣`})
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
@@ -3631,7 +3633,9 @@ ${activeAdds.length > 0 ? `● 增值配套服务：${activeAdds.map(a => a.name
                           {currSym}{baseSetupFee.toLocaleString()}
                         </td>
                         <td className="py-2.5 px-3 text-right font-medium">
-                          {effectiveSetupFee === 0 ? "¥0 (年付特惠全免)" : `${currSym}${effectiveSetupFee.toLocaleString()}`}
+                          {effectiveSetupFee === 0
+                            ? (appliedPromo?.waivesSetupFee && durationMonths < 12 ? `${currSym}0 (优惠码全免)` : `${currSym}0 (年付特惠全免)`)
+                            : `${currSym}${effectiveSetupFee.toLocaleString()}`}
                         </td>
                       </tr>
                     )}
@@ -3669,7 +3673,9 @@ ${activeAdds.length > 0 ? `● 增值配套服务：${activeAdds.map(a => a.name
                           优惠券抵扣: {appliedPromo.name}
                         </td>
                         <td className="py-2 px-3 text-right">
-                          - {appliedPromo.percentOff}%
+                          {appliedPromo.waivesSetupFee
+                            ? (baseSetupFee > 0 ? `- ${currSym}${baseSetupFee.toLocaleString()} (已全免)` : "已免部署费")
+                            : `- ${appliedPromo.percentOff}%`}
                         </td>
                       </tr>
                     )}
