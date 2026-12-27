@@ -1213,9 +1213,10 @@ function CloudContractContent() {
   const effectiveSetupFee = (isSetupFeeWaived || !currentPlan) ? 0 : baseSetupFee;
 
   // Additional One-time OS Setup Fee (Debian 12 lightweight GUI requires extra initial environment deployment: +100 CNY / +500 THB, one-time)
-  const osOneTimeFee = (selectedPlanId === "ai_lazy_488" && microPcOs === "debian")
+  const baseOsOneTimeFee = (selectedPlanId === "ai_lazy_488" && microPcOs === "debian")
     ? (currency === "CNY" ? 100 : 500)
     : 0;
+  const osOneTimeFee = appliedPromo?.waivesSetupFee ? 0 : baseOsOneTimeFee;
 
   const totalSubscriptionFee = effectiveMonthlyFee * durationMonths;
   const totalInitialPayment = totalSubscriptionFee + effectiveSetupFee + osOneTimeFee + addonsOneTimeFee + customOneTimeDelta;
@@ -1664,7 +1665,8 @@ ${link}
     const effM = Math.round(sub * durRate * promoR);
     const baseS = plan ? (custCurrency === "CNY" ? plan.setupFeeCNY : plan.setupFeeTHB) : 0;
     const effS = (setupWaived || !plan) ? 0 : baseS;
-    const custOsOne = (custPlanId === "ai_lazy_488" && custMicroOs === "debian") ? (custCurrency === "CNY" ? 100 : 500) : 0;
+    const baseCustOsOne = (custPlanId === "ai_lazy_488" && custMicroOs === "debian") ? (custCurrency === "CNY" ? 100 : 500) : 0;
+    const custOsOne = promoFound?.waivesSetupFee ? 0 : baseCustOsOne;
     const initialT = effM * custDurationMonths + effS + custOsOne + addsOne + custCustOneTime;
 
     return `【Chiang Mai AI Center · 官方专属服务电子合同】
@@ -2980,6 +2982,16 @@ ${activeAdds.length > 0 ? `● 增值配套服务：${activeAdds.map(a => a.name
                     : `${currSym}${effectiveSetupFee.toLocaleString()}`}
                 </span>
               </div>
+              {baseOsOneTimeFee > 0 && (
+                <div className="flex justify-between text-neutral-600 dark:text-neutral-400">
+                  <span>Debian 12 轻量视窗首次部署费:</span>
+                  <span>
+                    {osOneTimeFee === 0
+                      ? `${currSym}0 (优惠码全免)`
+                      : `${currSym}${osOneTimeFee.toLocaleString()}`}
+                  </span>
+                </div>
+              )}
               {addonsOneTimeFee > 0 && (
                 <div className="flex justify-between text-neutral-600 dark:text-neutral-400">
                   <span>一次性商业合规落地费用:</span>
@@ -3640,17 +3652,19 @@ ${activeAdds.length > 0 ? `● 增值配套服务：${activeAdds.map(a => a.name
                         </td>
                       </tr>
                     )}
-                    {osOneTimeFee > 0 && (
+                    {baseOsOneTimeFee > 0 && (
                       <tr>
                         <td className="py-2.5 px-3 font-medium">
                           Debian 12 轻量视窗运行环境专属初始化部署与技术配置服务费
                         </td>
                         <td className="py-2.5 px-3">首次一次性</td>
                         <td className="py-2.5 px-3">
-                          {currSym}{osOneTimeFee.toLocaleString()}
+                          {currSym}{baseOsOneTimeFee.toLocaleString()}
                         </td>
                         <td className="py-2.5 px-3 text-right font-medium">
-                          {currSym}{osOneTimeFee.toLocaleString()}
+                          {osOneTimeFee === 0
+                            ? `${currSym}0 (优惠码全免)`
+                            : `${currSym}${osOneTimeFee.toLocaleString()}`}
                         </td>
                       </tr>
                     )}
@@ -3689,7 +3703,9 @@ ${activeAdds.length > 0 ? `● 增值配套服务：${activeAdds.map(a => a.name
                         </td>
                         <td className="py-2 px-3 text-right">
                           {appliedPromo.waivesSetupFee
-                            ? (baseSetupFee > 0 ? `- ${currSym}${baseSetupFee.toLocaleString()} (已全免)` : "已免部署费")
+                            ? ((durationMonths < 12 ? baseSetupFee : 0) + baseOsOneTimeFee > 0
+                                ? `- ${currSym}${((durationMonths < 12 ? baseSetupFee : 0) + baseOsOneTimeFee).toLocaleString()} (已全免)`
+                                : "已免部署费")
                             : `- ${appliedPromo.percentOff}%`}
                         </td>
                       </tr>
